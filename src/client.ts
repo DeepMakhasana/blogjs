@@ -1,5 +1,12 @@
-import { Blog, BlogClientOptions, PaginationOptions, PaginatedResult } from "./types";
-import { GET_BLOG_BY_SLUG, SEARCH_BLOGS } from "./queries";
+import {
+  Blog,
+  BlogCategory,
+  BlogClientOptions,
+  BlogTag,
+  PaginationOptions,
+  PaginatedResult
+} from "./types";
+import { GET_BLOG_BY_SLUG, GET_CATEGORIES, GET_TAGS, SEARCH_BLOGS } from "./queries";
 
 type SearchBlogsQueryResult = {
   blogs: Blog[];
@@ -10,8 +17,15 @@ type BlogBySlugQueryResult = {
   blogs: Array<Blog & { content?: string }>;
 };
 
+type TaxonomyBlogQueryResult = {
+  blogs: Array<{
+    categories?: BlogCategory | BlogCategory[] | null;
+    tags?: BlogTag[] | null;
+  }>;
+};
+
 export class BlogClient {
-  private endpoint: string = "https://blogapi.deepmakhasana.me/api/graphql";
+  private endpoint: string = "https://graphql.blogjs.space/api/graphql";
   private apiKey: string;
 
   constructor(options: BlogClientOptions) {
@@ -62,13 +76,23 @@ export class BlogClient {
     const page = Math.max(pagination.page ?? 1, 1);
     const limit = Math.max(Math.min(pagination.limit ?? 10, 100), 1);
     const skip = (page - 1) * limit;
-    const query = (pagination.query ?? "").trim().replace(/\s+/g, " ");
+    const searchQuery = (pagination.query ?? "").trim().replace(/\s+/g, " ");
+    const category = (pagination.category ?? "").trim();
+    const tag = (pagination.tag ?? "").trim();
 
-    const data = await this.request<SearchBlogsQueryResult>(SEARCH_BLOGS, {
-      query,
+    const variables: Record<string, unknown> = {
+      query: searchQuery,
       skip,
       take: limit
-    });
+    };
+
+    if (category) variables.category = category;
+    if (tag) variables.tag = tag;
+
+    const data = await this.request<SearchBlogsQueryResult>(
+      SEARCH_BLOGS({ category: Boolean(category), tag: Boolean(tag) }),
+      variables
+    );
 
     const blogs = data?.blogs ?? [];
     const total = data?.blogsCount ?? 0;
@@ -85,6 +109,44 @@ export class BlogClient {
         hasMore
       }
     };
+  }
+
+  async getCategories(): Promise<BlogCategory[]> {
+    const data = await this.request<TaxonomyBlogQueryResult>(GET_CATEGORIES);
+    const categories: BlogCategory[] = [];
+
+    for (const blog of data?.blogs ?? []) {
+      categories.push(...this.toTaxonomyArray(blog.categories));
+    }
+
+    return this.uniqueTaxonomyItems(categories);
+  }
+
+  async getTags(): Promise<BlogTag[]> {
+    const data = await this.request<TaxonomyBlogQueryResult>(GET_TAGS);
+    const tags: BlogTag[] = [];
+
+    for (const blog of data?.blogs ?? []) {
+      tags.push(...this.toTaxonomyArray(blog.tags));
+    }
+
+    return this.uniqueTaxonomyItems(tags);
+  }
+
+  private toTaxonomyArray<T>(items?: T | T[] | null): T[] {
+    if (!items) return [];
+    return Array.isArray(items) ? items : [items];
+  }
+
+  private uniqueTaxonomyItems<T extends { name: string; slug: string }>(items: T[]): T[] {
+    const unique = new Map<string, T>();
+
+    for (const item of items) {
+      const key = (item.slug || item.name).trim().toLowerCase();
+      if (!unique.has(key)) unique.set(key, item);
+    }
+
+    return [...unique.values()];
   }
 
 

@@ -64,6 +64,56 @@ Search is case-insensitive and matches:
 * Description
 * Slug
 
+### Filter Blogs by Category and Tag
+
+Use `category` and `tag` with `getBlogs()` to filter published blogs. Values can be either the taxonomy name or slug, and matching is case-insensitive.
+
+```ts
+const blogs = await client.getBlogs({
+  category: "technology",
+  tag: "typescript",
+  page: 1,
+  limit: 10,
+});
+```
+
+Both filters can be used together. When both are provided, a blog must match the selected category and tag. The returned pagination totals are calculated using the same filters.
+
+### Get Project Categories and Tags
+
+Use `getCategories()` and `getTags()` to populate filter controls in your UI.
+
+```ts
+const categories = await client.getCategories();
+const tags = await client.getTags();
+```
+
+These methods return only unique categories and tags used by accessible published blogs in the project associated with the API key.
+
+Each item contains:
+
+```ts
+{
+  id: string;
+  name: string;
+  slug: string;
+}
+```
+
+Example UI options:
+
+```ts
+const categoryOptions = categories.map((category) => ({
+  label: category.name,
+  value: category.slug,
+}));
+
+const tagOptions = tags.map((tag) => ({
+  label: tag.name,
+  value: tag.slug,
+}));
+```
+
 ---
 
 ### Get a Blog by Slug
@@ -109,11 +159,13 @@ Example response:
 
 ## `getBlogs(options?)`
 
-Fetch blogs with optional pagination and search.
+Fetch blogs with optional pagination, search, category, and tag filters.
 
 ```ts
 await client.getBlogs({
   query?: string,
+  category?: string,
+  tag?: string,
   page?: number,
   limit?: number
 });
@@ -122,6 +174,8 @@ await client.getBlogs({
 | Option  | Type     | Default | Description                           |
 | ------- | -------- | ------- | ------------------------------------- |
 | `query` | `string` | -       | Search by title, description, or slug |
+| `category` | `string` | -       | Filter by category name or slug |
+| `tag` | `string` | -       | Filter by tag name or slug |
 | `page`  | `number` | `1`     | Page number                           |
 | `limit` | `number` | `10`    | Blogs per page (max `100`)            |
 
@@ -149,6 +203,19 @@ Blog | null
 
 ---
 
+## `getCategories()` and `getTags()`
+
+Fetch unique categories and tags used by accessible published blogs in the API key's project.
+
+```ts
+const categories = await client.getCategories();
+const tags = await client.getTags();
+```
+
+Both methods return items with `id`, `name`, and `slug`.
+
+---
+
 # Types
 
 ```ts
@@ -156,6 +223,8 @@ interface PaginationOptions {
   page?: number;
   limit?: number;
   query?: string;
+  category?: string;
+  tag?: string;
 }
 
 interface PaginatedResult<T> {

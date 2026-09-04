@@ -1,6 +1,6 @@
 {
   "name": "blogjs-space",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Client SDK for fetching project blogs from blogjs using API key",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
